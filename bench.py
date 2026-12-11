@@ -7,7 +7,8 @@ import time
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_HERE, os.path.join(_HERE, "..")]   # works with classifier.py next to this file or one level up
 import classifier as C  # noqa: E402
 
 N_READS = int(sys.argv[1]) if len(sys.argv) > 1 else 1_000_000

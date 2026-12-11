@@ -9,10 +9,10 @@ Sketches are cached on disk (the expensive part), so trying a new scoring method
 re-running the grid costs seconds.
 
 Example (small data from the archive; k-mers of 1k reads are scarce, so use small scales):
-    python dev/run_eval.py --train train0_data.tsv --test test0_data.tsv \
+    python run_eval.py --train train0_data.tsv --test test0_data.tsv \
         --truth test0_ground_truth.tsv --k 12 16 --scale 1 5
 Full data (on the students server):
-    python dev/run_eval.py --train train1_data.tsv --test test1_data.tsv \
+    python run_eval.py --train train1_data.tsv --test test1_data.tsv \
         --truth test1_ground_truth.tsv --k 16 21 --scale 200 500 1000
 """
 import argparse
@@ -26,7 +26,8 @@ import time
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_HERE, os.path.join(_HERE, "..")]   # works with classifier.py next to this file or one level up
 import classifier as C  # noqa: E402
 
 

@@ -1,6 +1,6 @@
 """Where does the classifier go wrong? (dev only)
 
-    python dev/analyze.py output.tsv test1_ground_truth.tsv
+    python analyze.py output.tsv test1_ground_truth.tsv
 
 Prints the per-class AUC (as in evaluate.py), the confusion matrix of the top-scoring class
 (rows = true city, columns = predicted city) and every misclassified test dataset with its

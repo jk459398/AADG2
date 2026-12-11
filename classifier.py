@@ -13,7 +13,7 @@ Everything (k-mer extraction, hashing, sketching) is written from scratch on top
 of NumPy; no k-mer / minimizer / sketching libraries are used.
 
 Scoring: class-specificity (IDF) weighted containment of the test sketch in the training sketches,
-normalised over classes (see dev/run_eval.py for the experiments behind the choice of K, SCALE and scoring).
+normalised over classes (see run_eval.py for the experiments behind the choice of K, SCALE and scoring).
 """
 import csv
 import gzip
@@ -106,7 +106,7 @@ def _hash64(x, seed=SEED):
     return h
 
 
-def canonical_kmer_hashes(codes, k=None, seed=SEED):
+def canonical_kmer_hashes(codes, k=None, seed=SEED, with_mask=False):
     """Hashes of all valid canonical k-mers of a code array (uint64 array).
 
     Forward k-mer F[i] and reverse-complement R[i] (as 2k-bit integers) are built
@@ -115,11 +115,15 @@ def canonical_kmer_hashes(codes, k=None, seed=SEED):
         R_{a+b}[i] = R_b[i+a] << 2a | R_a[i]
     so only O(log k) array passes are needed instead of k. The canonical k-mer
     is min(F, R).
+
+    with_mask=True (used by downsample.py): return (hashes of ALL n-k+1 windows, boolean mask
+    of the valid ones) so that the caller knows the position of every k-mer.
     """
     k = K if k is None else k
     n = codes.size
     if n < k:
-        return np.empty(0, dtype=np.uint64)
+        empty = np.empty(0, dtype=np.uint64)
+        return (empty, np.empty(0, dtype=bool)) if with_mask else empty
 
     bad = codes > 3
     c = np.where(bad, 0, codes).astype(np.uint64)
@@ -153,8 +157,10 @@ def canonical_kmer_hashes(codes, k=None, seed=SEED):
     np.cumsum(bad, dtype=np.int32, out=cs[1:])
     ok = (cs[k:] - cs[:-k]) == 0
 
-    canon = np.minimum(F, R)[ok]
-    return _hash64(canon, seed)
+    canon = np.minimum(F, R)
+    if with_mask:
+        return _hash64(canon, seed), ok
+    return _hash64(canon[ok], seed)
 
 
 # ----------------------------------------------------------------------------

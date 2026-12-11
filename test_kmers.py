@@ -5,7 +5,8 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_HERE, os.path.join(_HERE, "..")]   # works with classifier.py next to this file or one level up
 import classifier as C  # noqa: E402
 
 M64 = (1 << 64) - 1
@@ -48,9 +49,9 @@ def run(k, n_reads=60, seed=C.SEED):
     rng = random.Random(1000 + k)
     reads = []
     for _ in range(n_reads):
-        L = rng.randint(max(5, k - 3), 160)     
+        L = rng.randint(max(5, k - 3), 160)      # includes reads shorter than k
         s = [rng.choice("ACGT") for _ in range(L)]
-        for _ in range(rng.randint(0, 3)):        
+        for _ in range(rng.randint(0, 3)):        # sprinkle N and lowercase
             s[rng.randrange(L)] = "N"
         r = "".join(s)
         if rng.random() < 0.2:
@@ -68,6 +69,7 @@ if __name__ == "__main__":
     for k in [1, 2, 3, 5, 8, 11, 16, 21, 24, 25, 31, 32]:
         n = run(k)
         print(f"k={k:2d}: OK ({n} k-mers identical to the naive reference)")
+    # reverse-complement invariance: a read and its reverse complement give the same sketch
     rng = random.Random(7)
     r = "".join(rng.choice("ACGT") for _ in range(300))
     rc = "".join(COMP[c] for c in reversed(r))
