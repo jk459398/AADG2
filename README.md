@@ -32,7 +32,7 @@ FASTA paths in the input TSVs are resolved relative to the current directory fir
 Final classifier: **mean AUC-ROC = 0.9015** (`evaluate.py`).
 Per-class AUC-ROC: Auckland 0.996, Berlin 0.983, Edinburgh 0.957, Kyiv 0.955, Tokyo 0.898, Singapore 0.867, **London 0.656**.
 
-Parameter selection with `run_eval.py`. `LOO` is leave-one-out on the training set, with the held-out sample cut to its first 100k reads. `TEST` is training → test. Raw logs are in `wyniki_runda2.txt` and `wyniki_runda3.txt`.
+Parameter selection. `LOO` is leave-one-out on the training set, with the held-out sample cut to its first 100k reads. `TEST` is training → test. These runs used an earlier, larger version of `run_eval.py` that could also compare scoring methods and count filters; its raw logs are in `wyniki_runda2.txt` and `wyniki_runda3.txt`. The current `run_eval.py` only searches over `k` and `scale` with the final scoring (`idf_norm` = `classifier.score_dataset`).
 
 | Change | LOO | TEST |
 |---|---|---|
@@ -94,14 +94,14 @@ On the extended dataset (40 training, 100 test datasets), runtime and memory sho
 | File | Description |
 |---|---|
 | `classifier.py` | Submission script: reading, *k*-mer hashing, FracMinHash sketching, scoring |
-| `run_eval.py` | Grid search over `(k, scale, scoring method, count filter)`, LOO + test AUC. Also gives AUC split by whether the test sample's station appears in training. Sketches are cached on disk (`--cache`, default `$TMPDIR/adg_cache`). |
+| `run_eval.py` | Grid search over the classifier's `K` and `SCALE`: leave-one-out and test AUC of `classifier.score_dataset`. Optional on-disk sketch cache (`--cache DIR`). |
 | `analyze.py` | Per-class AUC, top-1 accuracy, confusion matrix, list of misclassified samples with station and rank of the true class |
 | `downsample.py` | Additional items 1 & 2: train/test read downsampling over several ratios and seeds, CSV + plot |
 | `test_kmers.py` | Checks vectorised canonical *k*-mer hashing against a naive pure-Python version (k = 1…32), and that a read and its reverse complement give the same hashes |
 | `test_downsample.py` | Tests for `downsample.py`: kept reads are intact and in their original order, their number fits Binomial(n, r), the same seed gives the same reads, and the downsampled sketch matches a sketch of the downsampled file. Uses a synthetic FASTA, or a `.fasta.gz` given as an argument. |
 | `bench.py` | Synthetic speed / memory benchmark |
 | `assignment_metagenomics/` | Assignment TSVs (`train0/1`, `test0/1`, ground truth) and the instructor's `evaluate.py` |
-| `wyniki_runda2.txt`, `wyniki_runda3.txt` | Raw `run_eval.py` logs on the full dataset |
+| `wyniki_runda2.txt`, `wyniki_runda3.txt` | Raw logs of the earlier `run_eval.py` on the full dataset |
 | `downsample_full.csv/.png`, `downsample.csv/.png` | Downsampling results (see above) |
 | `slides.html/.pdf/.pptx` | Presentation |
 | `AI_USAGE.md` | How AI was used, and the prompt log |
@@ -130,7 +130,7 @@ python3 test_kmers.py && python3 test_downsample.py
 ```
 
 ```bash
-python3 run_eval.py --train assignment_metagenomics/train1_data.tsv --test assignment_metagenomics/test1_data.tsv --truth assignment_metagenomics/test1_ground_truth.tsv --k 21 --scale 200 500
+python3 run_eval.py --train assignment_metagenomics/train1_data.tsv --test assignment_metagenomics/test1_data.tsv --truth assignment_metagenomics/test1_ground_truth.tsv --k 21 --scale 200 500 --cache adg_cache
 ```
 
 ```bash
