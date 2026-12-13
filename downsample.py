@@ -9,6 +9,7 @@ Runs two experiments across multiple ratios and random seeds:
   B: full training datasets, test datasets downsampled to `ratio` of reads
 
 Outputs <out>.csv, <out>.png (if matplotlib is installed), and a summary table.
+With --jobs N, the (ratio, seed) runs are executed in N worker processes at once.
 """
 import argparse
 import csv
@@ -16,6 +17,7 @@ import gzip
 import os
 import random
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from sklearn.metrics import roc_auc_score
@@ -58,6 +60,21 @@ def evaluate(test_sketches, train_sketches, train_labels, test_labels, classes):
     return float(np.mean(aucs))
 
 
+def run_one(ratio, seed, train_files, test_files, full_train, full_test,
+            train_labels, test_labels, classes, k, scale):
+    """One (ratio, seed) run of both experiments; returns (auc_a, auc_b)."""
+    rng_a = random.Random(seed)
+    sub_train = [sketch_downsampled(f, ratio, rng_a, k, scale) for f in train_files]
+    auc_a = evaluate(full_test, sub_train, train_labels, test_labels, classes)
+
+    rng_b = random.Random(seed)
+    sub_test = [sketch_downsampled(f, ratio, rng_b, k, scale) for f in test_files]
+    auc_b = evaluate(sub_test, full_train, train_labels, test_labels, classes)
+
+    print(f"ratio {ratio:4.2f} seed {seed} | A (train): {auc_a:.4f} | B (test): {auc_b:.4f}", flush=True)
+    return auc_a, auc_b
+
+
 def plot_results(out_path, ratios, summary, num_seeds):
     try:
         import matplotlib
@@ -96,6 +113,7 @@ def main():
     parser.add_argument("--k", type=int, default=classifier.K)
     parser.add_argument("--scale", type=int, default=classifier.SCALE)
     parser.add_argument("--out", default="downsample", help="output prefix for .csv and .png")
+    parser.add_argument("--jobs", type=int, default=1, help="number of (ratio, seed) runs in parallel (default 1)")
     args = parser.parse_args()
 
     train_rows = classifier.read_tsv(args.train)
@@ -122,20 +140,20 @@ def main():
                 results.append(("A_train_downsampled", ratio, seed, full_auc))
                 results.append(("B_test_downsampled", ratio, seed, full_auc))
             print(f"ratio {ratio:4.2f} | A (train): {full_auc:.4f} | B (test): {full_auc:.4f}", flush=True)
-            continue
 
-        for seed in args.seeds:
-            rng_a = random.Random(seed)
-            sub_train = [sketch_downsampled(f, ratio, rng_a, args.k, args.scale) for f in train_files]
-            auc_a = evaluate(full_test, sub_train, train_labels, test_labels, classes)
-            results.append(("A_train_downsampled", ratio, seed, auc_a))
+    runs = [(ratio, seed) for ratio in ratios if ratio < 1.0 for seed in args.seeds]
+    shared = (train_files, test_files, full_train, full_test, train_labels, test_labels, classes, args.k, args.scale)
+    if args.jobs > 1:
+        with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+            futures = [pool.submit(run_one, ratio, seed, *shared) for ratio, seed in runs]
+            aucs = [f.result() for f in futures]
+    else:
+        aucs = [run_one(ratio, seed, *shared) for ratio, seed in runs]
 
-            rng_b = random.Random(seed)
-            sub_test = [sketch_downsampled(f, ratio, rng_b, args.k, args.scale) for f in test_files]
-            auc_b = evaluate(sub_test, full_train, train_labels, test_labels, classes)
-            results.append(("B_test_downsampled", ratio, seed, auc_b))
-
-            print(f"ratio {ratio:4.2f} seed {seed} | A (train): {auc_a:.4f} | B (test): {auc_b:.4f}", flush=True)
+    for (ratio, seed), (auc_a, auc_b) in zip(runs, aucs):
+        results.append(("A_train_downsampled", ratio, seed, auc_a))
+        results.append(("B_test_downsampled", ratio, seed, auc_b))
+    results.sort(key=lambda row: (row[1], row[2]))  # stable: keeps A before B per (ratio, seed)
 
     csv_path = f"{args.out}.csv"
     with open(csv_path, "w", newline="") as fh:
