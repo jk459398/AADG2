@@ -17,7 +17,7 @@ The AI was used as a helper, it helped with:
 
 1. Read the assingmnet and the lecture slides and explain the goal of the assignment.
 2. Write me a TODO list that I can post on GitHub for my team outlining what needs to be done.
-3. Let's go through everything step by step, starting from the beginning. I'll take responsibility for Sketching (core implementation), classification, validation and Experiments.
+3. Let's go through everything step by step, starting from the beginning. I'll take responsibility for Sketching (core implementation), classification, validation and experiments.
 4. How can I test these files locally if I can't send them via SSH and can't open them on Linux?
 5. Give me a command that will download all the files from the server to my local machine at once so I can run the calculations on all of them locally.
 6. Are those scores correct? (pasted output of test_kmers.py and bench.py from PowerShell)
