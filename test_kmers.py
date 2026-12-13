@@ -15,7 +15,7 @@ CODE = {"A": 0, "C": 1, "G": 2, "T": 3}
 
 
 def hash64(x, seed):
-    return mmh3.hash64(x.to_bytes(8, "little"), seed, True, False)[0]
+    return mmh3.hash64(x.to_bytes(8, "little"), seed, signed=False)[0]
 
 
 def to_int(s):

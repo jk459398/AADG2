@@ -16,6 +16,7 @@ Scoring: class-specificity (IDF) weighted containment of the test sketch in the 
 normalised over classes (see run_eval.py for the experiments behind the choice of K, SCALE and scoring).
 """
 import csv
+from dataclasses import dataclass
 import gzip
 import os
 import sys
@@ -26,15 +27,12 @@ import mmh3
 import numpy as np
 
 # ----------------------------------------------------------------------------
-# parameters (to be tuned)
+# parameters
 # ----------------------------------------------------------------------------
 K = 21                  # k-mer length, 1 <= K <= 32 (2 bits per base in uint64)
-SCALE = 500             # FracMinHash: keep ~1/SCALE of all k-mers (by hash value).
-                        # Memory: 40 training sketches * 130M/SCALE * 16 B (SCALE=50 -> 1.6 GB!)
-CHUNK_READS = 5000      # reads processed at once (5k reads -> ~110 MB peak RSS)
+SCALE = 500             # FracMinHash: keep ~1/SCALE of all k-mers (by hash value)
+CHUNK_READS = 5000      # reads processed at once (keeps peak RAM ~170 MB)
 SEED = 42               # 32-bit seed for mmh3.hash64
-
-U64 = np.uint64
 
 
 def log(*args):
@@ -53,156 +51,140 @@ def resolve_path(name, tsv_path):
 
 
 def read_tsv(path):
-    """Return list of rows (lists of str) without the header line."""
-    with open(path, newline="") as fh:
-        rows = list(csv.reader(fh, delimiter="\t"))
-    return [r for r in rows[1:] if r and r[0].strip()]
+    """Return list of non-empty data rows (lists of str), skipping the header line."""
+    with open(path, newline="") as file_handle:
+        rows = list(csv.reader(file_handle, delimiter="\t"))
+    return [row for row in rows[1:] if row and row[0].strip()]
 
 
-# base -> 2-bit code (A=0, C=1, G=2, T=3, complement = 3 - code); anything else
-# (N, newline, ...) -> 4 = "invalid", it breaks every k-mer that contains it.
+# Base -> 2-bit code (A=0, C=1, G=2, T=3, complement = 3 - code); anything else
+# (N, newline, ...) -> 4 = "invalid", breaking every k-mer that contains it.
 _LUT = np.full(256, 4, dtype=np.uint8)
-for _i, _ch in enumerate(b"ACGT"):
-    _LUT[_ch] = _i
-for _i, _ch in enumerate(b"acgt"):
-    _LUT[_ch] = _i
+for _code, _upper, _lower in zip(range(4), b"ACGT", b"acgt"):
+    _LUT[_upper] = _code
+    _LUT[_lower] = _code
 
 
 def iter_code_chunks(path, chunk_reads=CHUNK_READS, max_reads=None):
-    """Stream a gzipped FASTA file; yield (codes, n_reads) per chunk.
+    """Stream a gzipped FASTA file; yield (base_codes, num_reads) per chunk.
 
-    codes is a 1-D uint8 array of base codes. Sequences of one chunk are
-    concatenated; the '\\n' between them maps to the invalid code, so no k-mer
-    can span two reads. max_reads: stop after that many reads (first reads of the file).
+    base_codes is a 1-D uint8 array of base codes. Sequences in a chunk are
+    concatenated; the '\\n' between them maps to the invalid code (4), so no
+    k-mer can span two reads. max_reads limits reading to the first N reads.
     """
-    remaining = max_reads
-    with gzip.open(path, "rb") as fh:
-        while remaining is None or remaining > 0:
-            lines = list(islice(fh, 2 * chunk_reads))
+    remaining_reads = max_reads
+    with gzip.open(path, "rb") as fasta_file:
+        while remaining_reads is None or remaining_reads > 0:
+            lines = list(islice(fasta_file, 2 * chunk_reads))
             if not lines:
                 return
-            seqs = [l for l in lines if l[0] != 62]  # 62 == ord('>')
-            if remaining is not None:
-                seqs = seqs[:remaining]
-                remaining -= len(seqs)
-            if seqs:
-                buf = b"".join(seqs)
-                yield _LUT[np.frombuffer(buf, dtype=np.uint8)], len(seqs)
+            seq_lines = [line for line in lines if not line.startswith(b">")]
+            if remaining_reads is not None:
+                seq_lines = seq_lines[:remaining_reads]
+                remaining_reads -= len(seq_lines)
+            if seq_lines:
+                raw_chunk = b"".join(seq_lines)
+                yield _LUT[np.frombuffer(raw_chunk, dtype=np.uint8)], len(seq_lines)
 
 
 # ----------------------------------------------------------------------------
 # k-mers + hashing (vectorised)
 # ----------------------------------------------------------------------------
-def _hash64(x, seed=SEED):
+def _hash64(canonical_kmers, seed=SEED):
     """64-bit unsigned MurmurHash3 (mmh3.hash64) on a uint64 array."""
-    if x.size == 0:
+    if canonical_kmers.size == 0:
         return np.empty(0, dtype=np.uint64)
-    buf = np.ascontiguousarray(x, dtype="<u8").tobytes()
-    h64 = mmh3.hash64
+    raw_bytes = canonical_kmers.astype("<u8", copy=False).tobytes()
     return np.fromiter(
-        (h64(buf[i:i + 8], seed, True, False)[0] for i in range(0, len(buf), 8)),
+        (
+            mmh3.hash64(raw_bytes[offset:offset + 8], seed, signed=False)[0]
+            for offset in range(0, len(raw_bytes), 8)
+        ),
         dtype=np.uint64,
-        count=x.size,
+        count=canonical_kmers.size,
     )
 
 
-def canonical_kmer_hashes(codes, k=None, seed=SEED, with_mask=False):
-    """Hashes of all valid canonical k-mers of a code array (uint64 array).
+def canonical_kmer_hashes(base_codes, k=K, seed=SEED, with_mask=False):
+    """Hash all valid canonical k-mers in a 1-D array of 2-bit base codes.
 
-    Forward k-mer F[i] and reverse-complement R[i] (as 2k-bit integers) are built
-    by doubling: a k-mer of length a+b is glued from blocks of length a and b,
-        F_{a+b}[i] = F_a[i] << 2b | F_b[i+a]
-        R_{a+b}[i] = R_b[i+a] << 2a | R_a[i]
-    so only O(log k) array passes are needed instead of k. The canonical k-mer
-    is min(F, R).
+    Each valid base is encoded as A=0, C=1, G=2, T=3 (so complement = 3 - base);
+    any code > 3 (e.g. 'N' or '\\n' separating reads) invalidates every k-mer
+    covering that position.
 
-    with_mask=True (used by downsample.py): return (hashes of ALL n-k+1 windows, boolean mask
-    of the valid ones) so that the caller knows the position of every k-mer.
+    Forward and reverse-complement k-mers are encoded as base-4 numbers inside
+    uint64 integers, and the canonical k-mer is min(forward, revcomp).
+
+    with_mask=True (used by downsample.py): return (hashes of all windows,
+    boolean mask of valid windows) so the caller knows each k-mer's position.
     """
-    k = K if k is None else k
-    n = codes.size
-    if n < k:
-        empty = np.empty(0, dtype=np.uint64)
-        return (empty, np.empty(0, dtype=bool)) if with_mask else empty
+    num_bases = base_codes.size
+    if num_bases < k:
+        empty_hashes = np.empty(0, dtype=np.uint64)
+        return (empty_hashes, np.empty(0, dtype=bool)) if with_mask else empty_hashes
 
-    bad = codes > 3
-    c = np.where(bad, 0, codes).astype(np.uint64)
+    num_windows = num_bases - k + 1
+    is_valid = base_codes <= 3
+    clean_bases = np.where(is_valid, base_codes, 0).astype(np.uint64)
 
-    # --- power-of-two blocks needed for k
-    top = 1 << (k.bit_length() - 1)
-    blocks = {}                       # p -> (F_p, R_p), only for bits set in k
-    Fp, Rp, p = c, U64(3) - c, 1
-    if k & 1:
-        blocks[1] = (Fp, Rp)
-    while p < top:
-        m = n - 2 * p + 1
-        sh = U64(2 * p)
-        Fp, Rp = (Fp[:m] << sh) | Fp[p:p + m], (Rp[p:p + m] << sh) | Rp[:m]
-        p *= 2
-        if k & p:
-            blocks[p] = (Fp, Rp)
+    forward_kmers = np.zeros(num_windows, dtype=np.uint64)
+    revcomp_kmers = np.zeros(num_windows, dtype=np.uint64)
+    valid_windows = np.ones(num_windows, dtype=bool)
 
-    # --- glue blocks (from the largest) into length-k windows
-    a = top
-    F, R = blocks[top]
-    for b in sorted((q for q in blocks if q != top), reverse=True):
-        Fb, Rb = blocks[b]
-        m = n - (a + b) + 1
-        F, R = (F[:m] << U64(2 * b)) | Fb[a:a + m], (Rb[a:a + m] << U64(2 * a)) | R[:m]
-        a += b
-    assert a == k and F.size == n - k + 1
+    for pos in range(k):
+        bases_at_pos = clean_bases[pos:pos + num_windows]
+        complement_at_pos = np.uint64(3) - bases_at_pos
 
-    # --- windows containing an invalid base are dropped
-    cs = np.zeros(n + 1, dtype=np.int32)
-    np.cumsum(bad, dtype=np.int32, out=cs[1:])
-    ok = (cs[k:] - cs[:-k]) == 0
+        # Encode each k-mer as a base-4 number (A=0, C=1, G=2, T=3)
+        forward_kmers = forward_kmers * np.uint64(4) + bases_at_pos
+        revcomp_kmers = revcomp_kmers + complement_at_pos * np.uint64(4 ** pos)
+        valid_windows = np.logical_and(valid_windows, is_valid[pos:pos + num_windows])
 
-    canon = np.minimum(F, R)
+    canonical_kmers = np.minimum(forward_kmers, revcomp_kmers)
     if with_mask:
-        h = np.zeros(canon.size, dtype=np.uint64)
-        h[ok] = _hash64(canon[ok], seed)
-        return h, ok
-    return _hash64(canon[ok], seed)
+        hashes = np.zeros(num_windows, dtype=np.uint64)
+        hashes[valid_windows] = _hash64(canonical_kmers[valid_windows], seed)
+        return hashes, valid_windows
+    return _hash64(canonical_kmers[valid_windows], seed)
 
 
 # ----------------------------------------------------------------------------
 # sketches
 # ----------------------------------------------------------------------------
+@dataclass
 class Sketch:
     """FracMinHash sketch: sorted unique hashes below a threshold + their counts."""
 
-    __slots__ = ("hashes", "counts", "n_kmers", "n_reads")
-
-    def __init__(self, hashes, counts, n_kmers, n_reads):
-        self.hashes = hashes      # sorted unique uint64
-        self.counts = counts      # int64, occurrences of each hash in the dataset
-        self.n_kmers = n_kmers    # all valid k-mers seen (before subsampling by hash)
-        self.n_reads = n_reads
+    hashes: np.ndarray    # sorted unique uint64
+    counts: np.ndarray    # int64, occurrences of each hash in the dataset
+    n_kmers: int          # all valid k-mers seen (before subsampling by hash)
+    n_reads: int
 
 
-def make_sketch(path, k=None, scale=None, seed=SEED, chunk_reads=None, max_reads=None):
-    k = K if k is None else k
-    scale = SCALE if scale is None else scale
-    chunk_reads = CHUNK_READS if chunk_reads is None else chunk_reads
-    thr = U64(min((1 << 64) - 1, (1 << 64) // scale))
-    parts, cparts = [], []
-    n_kmers = n_reads = 0
-    for codes, nr in iter_code_chunks(path, chunk_reads, max_reads):
-        n_reads += nr
-        h = canonical_kmer_hashes(codes, k, seed)
-        n_kmers += h.size
-        h = h[h < thr]
-        if h.size:
-            u, cnt = np.unique(h, return_counts=True)
-            parts.append(u)
-            cparts.append(cnt)
-    if not parts:
-        return Sketch(np.empty(0, np.uint64), np.empty(0, np.int64), n_kmers, n_reads)
-    allh = np.concatenate(parts)
-    allc = np.concatenate(cparts)
-    u, inv = np.unique(allh, return_inverse=True)
-    counts = np.bincount(inv, weights=allc).astype(np.int64)
-    return Sketch(u, counts, n_kmers, n_reads)
+def make_sketch(path, k=K, scale=SCALE, seed=SEED, chunk_reads=CHUNK_READS, max_reads=None):
+    max_hash_threshold = np.uint64(min(2**64 - 1, 2**64 // scale))
+
+    chunk_hashes, chunk_counts = [], []
+    total_kmers = 0
+    total_reads = 0
+    for base_codes, num_chunk_reads in iter_code_chunks(path, chunk_reads, max_reads):
+        total_reads += num_chunk_reads
+        hashes = canonical_kmer_hashes(base_codes, k, seed)
+        total_kmers += hashes.size
+        kept_hashes = hashes[hashes < max_hash_threshold]
+        if kept_hashes.size:
+            unique_hashes, counts = np.unique(kept_hashes, return_counts=True)
+            chunk_hashes.append(unique_hashes)
+            chunk_counts.append(counts)
+
+    if not chunk_hashes:
+        return Sketch(np.empty(0, np.uint64), np.empty(0, np.int64), total_kmers, total_reads)
+
+    all_hashes = np.concatenate(chunk_hashes)
+    all_counts = np.concatenate(chunk_counts)
+    merged_hashes, inverse_indices = np.unique(all_hashes, return_inverse=True)
+    merged_counts = np.bincount(inverse_indices, weights=all_counts).astype(np.int64)
+    return Sketch(merged_hashes, merged_counts, total_kmers, total_reads)
 
 
 # ----------------------------------------------------------------------------
@@ -213,37 +195,42 @@ def score_dataset(test_sketch, train_sketches, train_labels, classes):
 
     For every hash h of the test sketch and every class c let
         frac[c, h] = fraction of the training sketches of class c that contain h.
-    A hash is the more informative the fewer classes it occurs in:
+    A hash is more informative the fewer classes it occurs in:
         w[h] = log(#classes / #classes with frac > 0)      (0 if it occurs in every class)
-    score[c] = sum_h w[h] * frac[c, h] / sum_h w[h]        (IDF-weighted containment),
-    finally divided by sum_c score[c]. The last step matters: AUC is computed per class
-    *across test datasets*, and a dataset that resembles all classes (e.g. lots of human
-    or ubiquitous DNA) would otherwise score high in every column.
+    score[c] = sum_h w[h] * frac[c, h],
+    finally divided by sum_c score[c]. Row normalization matters: AUC is computed per
+    class *across test datasets*, and a dataset that resembles all classes (e.g. lots of
+    human or ubiquitous DNA) would otherwise score high in every column.
     Hashes absent from all training sketches carry no information and are ignored.
     """
-    n = len(classes)
-    uniform = [1.0 / n] * n
-    hq = test_sketch.hashes
-    if hq.size == 0 or not train_sketches:
-        return uniform
-    labels = np.asarray(train_labels)
-    hits = np.zeros((len(train_sketches), hq.size), dtype=bool)
-    for i, r in enumerate(train_sketches):
-        ref = r.hashes
-        if ref.size:
-            idx = np.searchsorted(ref, hq)
-            idx[idx == ref.size] = ref.size - 1
-            hits[i] = ref[idx] == hq
-    frac = np.array([hits[labels == c].mean(axis=0) if (labels == c).any() else np.zeros(hq.size)
-                     for c in classes])                                  # (n_classes, n_hashes)
-    n_with = (frac > 0).sum(axis=0)
-    seen = n_with > 0
-    if not seen.any():
-        return uniform
-    w = np.log(n / n_with[seen])
-    score = (frac[:, seen] * w).sum(axis=1) / max(w.sum(), 1e-12)
-    total = score.sum()
-    return [float(x) for x in (score / total if total > 0 else uniform)]
+    num_classes = len(classes)
+    uniform_scores = [1.0 / num_classes] * num_classes
+    query_hashes = test_sketch.hashes
+    if query_hashes.size == 0 or not train_sketches:
+        return uniform_scores
+
+    train_labels_arr = np.asarray(train_labels)
+    hash_matches = np.array([
+        np.isin(query_hashes, train_sketch.hashes, assume_unique=True)
+        for train_sketch in train_sketches
+    ])
+
+    class_presence_frac = np.zeros((num_classes, query_hashes.size), dtype=float)
+    for class_idx, cls in enumerate(classes):
+        in_class = train_labels_arr == cls
+        if in_class.any():
+            class_presence_frac[class_idx] = hash_matches[in_class].mean(axis=0)
+
+    num_classes_with_hash = (class_presence_frac > 0).sum(axis=0)
+    seen_in_training = num_classes_with_hash > 0
+    if not seen_in_training.any():
+        return uniform_scores
+
+    idf_weights = np.log(num_classes / num_classes_with_hash[seen_in_training])
+    class_scores = (class_presence_frac[:, seen_in_training] * idf_weights).sum(axis=1)
+    total_score = class_scores.sum()
+    normalized_scores = class_scores / total_score if total_score > 0 else uniform_scores
+    return [float(score) for score in normalized_scores]
 
 
 # ----------------------------------------------------------------------------
@@ -268,29 +255,32 @@ def main(argv):
         print(__doc__)
         return 2
     train_tsv, test_tsv, out_tsv = argv[1:4]
-    t0 = time.time()
+    start_time = time.time()
 
     train_rows = read_tsv(train_tsv)
-    train_files = [resolve_path(r[0], train_tsv) for r in train_rows]
-    train_classes = [r[1] for r in train_rows]
+    train_files = [resolve_path(row[0], train_tsv) for row in train_rows]
+    train_classes = [row[1] for row in train_rows]
     classes = sorted(set(train_classes))
-    test_names = [r[0] for r in read_tsv(test_tsv)]
-    test_files = [resolve_path(n, test_tsv) for n in test_names]
+    test_names = [row[0] for row in read_tsv(test_tsv)]
+    test_files = [resolve_path(name, test_tsv) for name in test_names]
 
     train_sketches = []
-    for f in train_files:
-        train_sketches.append(make_sketch(f))
-        log(f"[train] {f}: {train_sketches[-1].hashes.size} hashes ({time.time() - t0:.1f}s)")
+    for train_file in train_files:
+        sketch = make_sketch(train_file)
+        train_sketches.append(sketch)
+        log(f"[train] {train_file}: {sketch.hashes.size} hashes ({time.time() - start_time:.1f}s)")
 
-    with open(out_tsv, "w") as out:
-        out.write("\t".join(["fasta_file"] + classes) + "\n")
-        for name, f in zip(test_names, test_files):
-            sk = make_sketch(f)
-            scores = score_dataset(sk, train_sketches, train_classes, classes)
-            out.write("\t".join([name] + [f"{s:.8f}" for s in scores]) + "\n")
-            log(f"[test] {f}: {sk.hashes.size} hashes ({time.time() - t0:.1f}s)")
-    mem = peak_mem_mb()
-    log(f"done in {time.time() - t0:.1f}s" + (f", peak memory {mem:.0f} MB" if mem else ""))
+    with open(out_tsv, "w") as out_file:
+        out_file.write("\t".join(["fasta_file"] + classes) + "\n")
+        for test_name, test_file in zip(test_names, test_files):
+            test_sketch = make_sketch(test_file)
+            scores = score_dataset(test_sketch, train_sketches, train_classes, classes)
+            out_file.write("\t".join([test_name] + [f"{score:.8f}" for score in scores]) + "\n")
+            log(f"[test] {test_file}: {test_sketch.hashes.size} hashes ({time.time() - start_time:.1f}s)")
+
+    peak_mb = peak_mem_mb()
+    elapsed = time.time() - start_time
+    log(f"done in {elapsed:.1f}s" + (f", peak memory {peak_mb:.0f} MB" if peak_mb else ""))
     return 0
 
 

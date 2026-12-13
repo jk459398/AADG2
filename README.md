@@ -11,7 +11,7 @@ Authors: **[to be filled in]**
 ## How It Works
 
 1. **Dataset sketching.** For each `.fasta.gz` file, we extract canonical *k*-mers (`K = 21`; a *k*-mer and its reverse complement are treated as identical), hash their 8-byte little-endian 2-bit encodings using standard 64-bit MurmurHash3 (`mmh3.hash64`), and keep only hashes below $2^{64} / 500$ (**FracMinHash**, `SCALE = 500`) along with their occurrence counts.
-   *k*-mers are built in vectorized NumPy using a binary-doubling scheme ($O(\log k)$ passes over the array instead of $k$).
+   Forward and reverse-complement *k*-mers are packed into 64-bit integers in vectorized NumPy one base position at a time (`for pos in range(k)`).
 2. **Per-class scoring for a test sample** (`score_dataset`):
    - For each hash `h` in the test sketch and each class `c`, compute `frac[c, h]` = the fraction of training sketches in class `c` that contain `h`.
    - Assign an IDF-like specificity weight `w[h] = log(#classes / #classes containing h)` (0 for hashes present in every class; hashes unseen in training are ignored).
@@ -64,13 +64,13 @@ Plot: `downsample_full.png`; raw measurements: `downsample_full.csv`.
 
 ## Runtime & Memory
 
-Measured on the `students` server (Python 3.13.5, NumPy 2.2.4) on full `train1` / `test1` data (20 training datasets with ≥ 1 M reads each and 50 test datasets with ≥ 100 k reads each — at least 25 M reads total):
+Measured on the `students` server on full `train1` / `test1` data (20 training datasets with ≥ 1 M reads each and 50 test datasets with ≥ 100 k reads each — at least 25 M reads total):
 
-- **Total runtime:** `193 s` (`time`: real 3m13s), i.e., **~8 s per 1 M reads** (well below the 120 s/1 M reads target for full speed points).
-- **Peak memory:** `168 MB` (limit: 1 GB; logged directly by `classifier.py` as `done in …s, peak memory …MB`).
+- **Total runtime (with `mmh3.hash64`):** `784.9 s` (~13 min), i.e., **~31 s per 1 M reads** (well below the 120 s/1 M reads target for full speed points).
+- **Peak memory:** `169 MB` (limit: 1 GB; logged directly by `classifier.py` as `done in …s, peak memory …MB`).
+- **Mean AUC-ROC:** `~0.90`.
 
-For comparison, on a Windows laptop sketching alone takes ~20 s per 1 M reads.
-On the extended evaluation dataset (40 training, 100 testing datasets), runtime and memory are expected to scale roughly linearly with total reads (estimated, not measured): a few minutes and slightly over 200 MB.
+On the extended evaluation dataset (40 training, 100 testing datasets), runtime and memory are expected to scale roughly linearly with total reads (estimated, not measured): ~26 minutes and slightly over 200 MB.
 
 ## Files
 
