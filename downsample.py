@@ -96,7 +96,7 @@ def multi_ratio_sketches(path, ratios, seed, k, scale, chunk_reads=C.CHUNK_READS
 
 
 def cached_multi(path, ratios, seed, k, scale, cache_dir):
-    ident = f"ds1|{short_name(path)}|{k}|{scale}|{C.SEED}|{seed}|{','.join(map(str, ratios))}"
+    ident = f"ds2|{short_name(path)}|{k}|{scale}|{C.SEED}|{seed}|{','.join(map(str, ratios))}"
     f = os.path.join(cache_dir, hashlib.sha1(ident.encode()).hexdigest()[:16] + ".npz")
     if os.path.exists(f):
         z = np.load(f)

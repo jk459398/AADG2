@@ -9,8 +9,8 @@ Pipeline
     2. test sketch vs. training sketches -> similarity -> score per class
     3. write TSV: fasta_file <tab> score(class_1) <tab> score(class_2) ...
 
-Everything (k-mer extraction, hashing, sketching) is written from scratch on top
-of NumPy; no k-mer / minimizer / sketching libraries are used.
+Everything (k-mer extraction, sketching) is written from scratch on top of NumPy
+and mmh3; no k-mer / minimizer / sketching libraries are used.
 
 Scoring: class-specificity (IDF) weighted containment of the test sketch in the training sketches,
 normalised over classes (see run_eval.py for the experiments behind the choice of K, SCALE and scoring).
@@ -22,6 +22,7 @@ import sys
 import time
 from itertools import islice
 
+import mmh3
 import numpy as np
 
 # ----------------------------------------------------------------------------
@@ -31,12 +32,9 @@ K = 21                  # k-mer length, 1 <= K <= 32 (2 bits per base in uint64)
 SCALE = 500             # FracMinHash: keep ~1/SCALE of all k-mers (by hash value).
                         # Memory: 40 training sketches * 130M/SCALE * 16 B (SCALE=50 -> 1.6 GB!)
 CHUNK_READS = 5000      # reads processed at once (5k reads -> ~110 MB peak RSS)
-SEED = 0x9E3779B97F4A7C15
+SEED = 42               # 32-bit seed for mmh3.hash64
 
 U64 = np.uint64
-_C1 = U64(0xFF51AFD7ED558CCD)   # murmur3 fmix64 constants
-_C2 = U64(0xC4CEB9FE1A85EC53)
-_S33 = U64(33)
 
 
 def log(*args):
@@ -96,14 +94,16 @@ def iter_code_chunks(path, chunk_reads=CHUNK_READS, max_reads=None):
 # k-mers + hashing (vectorised)
 # ----------------------------------------------------------------------------
 def _hash64(x, seed=SEED):
-    """murmur3 fmix64 on a uint64 array (in place on a copy)."""
-    h = x ^ U64(seed)
-    h ^= h >> _S33
-    h *= _C1
-    h ^= h >> _S33
-    h *= _C2
-    h ^= h >> _S33
-    return h
+    """64-bit unsigned MurmurHash3 (mmh3.hash64) on a uint64 array."""
+    if x.size == 0:
+        return np.empty(0, dtype=np.uint64)
+    buf = np.ascontiguousarray(x, dtype="<u8").tobytes()
+    h64 = mmh3.hash64
+    return np.fromiter(
+        (h64(buf[i:i + 8], seed, True, False)[0] for i in range(0, len(buf), 8)),
+        dtype=np.uint64,
+        count=x.size,
+    )
 
 
 def canonical_kmer_hashes(codes, k=None, seed=SEED, with_mask=False):
@@ -159,7 +159,9 @@ def canonical_kmer_hashes(codes, k=None, seed=SEED, with_mask=False):
 
     canon = np.minimum(F, R)
     if with_mask:
-        return _hash64(canon, seed), ok
+        h = np.zeros(canon.size, dtype=np.uint64)
+        h[ok] = _hash64(canon[ok], seed)
+        return h, ok
     return _hash64(canon[ok], seed)
 
 
@@ -250,8 +252,9 @@ def score_dataset(test_sketch, train_sketches, train_labels, classes):
 def peak_mem_mb():
     """Peak memory of this process in MB, or None if it cannot be determined."""
     try:
-        import resource                       # Linux / macOS
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        import resource                       # Linux (KB) / macOS (bytes)
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return rss / (1024 ** 2) if sys.platform == "darwin" else rss / 1024
     except ImportError:
         try:
             import psutil                     # Windows (optional)

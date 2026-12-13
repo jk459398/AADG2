@@ -37,10 +37,11 @@ def make_synth(path, n_reads, L=151, block=10_000, seed=0):
 
 
 def rss_mb():
-    """Peak memory of this process in MB (Linux: resource, Windows: psutil)."""
+    """Peak memory of this process in MB (Linux/macOS: resource, Windows: psutil)."""
     try:
         import resource
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024   # KB -> MB (Linux)
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return rss / (1024 ** 2) if sys.platform == "darwin" else rss / 1024
     except ImportError:                                                     # Windows
         import psutil
         return psutil.Process().memory_info().peak_wset / 1024 ** 2         # bytes -> MB

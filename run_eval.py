@@ -34,7 +34,7 @@ import classifier as C  # noqa: E402
 # ----------------------------------------------------------------------------
 # cached sketches
 # ----------------------------------------------------------------------------
-CACHE_VERSION = 1   # bump when the sketching code changes, so stale cache entries are not reused
+CACHE_VERSION = 2   # bump when the sketching code changes, so stale cache entries are not reused
 
 
 def thin(sk, scale):

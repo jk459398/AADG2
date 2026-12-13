@@ -3,25 +3,19 @@ import os
 import random
 import sys
 
+import mmh3
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [_HERE, os.path.join(_HERE, "..")]   # works with classifier.py next to this file or one level up
 import classifier as C  # noqa: E402
 
-M64 = (1 << 64) - 1
 COMP = {"A": "T", "C": "G", "G": "C", "T": "A"}
 CODE = {"A": 0, "C": 1, "G": 2, "T": 3}
 
 
-def fmix64(x, seed):
-    x ^= seed
-    x ^= x >> 33
-    x = (x * 0xFF51AFD7ED558CCD) & M64
-    x ^= x >> 33
-    x = (x * 0xC4CEB9FE1A85EC53) & M64
-    x ^= x >> 33
-    return x
+def hash64(x, seed):
+    return mmh3.hash64(x.to_bytes(8, "little"), seed, True, False)[0]
 
 
 def to_int(s):
@@ -41,7 +35,7 @@ def reference(reads, k, seed):
             if any(ch not in CODE for ch in w):
                 continue
             rc = "".join(COMP[ch] for ch in reversed(w))
-            out.append(fmix64(min(to_int(w), to_int(rc)), seed))
+            out.append(hash64(min(to_int(w), to_int(rc)), seed))
     return sorted(out)
 
 
