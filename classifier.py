@@ -105,7 +105,7 @@ def _hash64(canonical_kmers, seed=SEED):
     )
 
 
-def canonical_kmer_hashes(base_codes, k=K, seed=SEED, with_mask=False):
+def canonical_kmer_hashes(base_codes, k=K, seed=SEED):
     """Hash all valid canonical k-mers in a 1-D array of 2-bit base codes.
 
     Each valid base is encoded as A=0, C=1, G=2, T=3 (so complement = 3 - base);
@@ -114,14 +114,10 @@ def canonical_kmer_hashes(base_codes, k=K, seed=SEED, with_mask=False):
 
     Forward and reverse-complement k-mers are encoded as base-4 numbers inside
     uint64 integers, and the canonical k-mer is min(forward, revcomp).
-
-    with_mask=True (used by downsample.py): return (hashes of all windows,
-    boolean mask of valid windows) so the caller knows each k-mer's position.
     """
     num_bases = base_codes.size
     if num_bases < k:
-        empty_hashes = np.empty(0, dtype=np.uint64)
-        return (empty_hashes, np.empty(0, dtype=bool)) if with_mask else empty_hashes
+        return np.empty(0, dtype=np.uint64)
 
     num_windows = num_bases - k + 1
     is_valid = base_codes <= 3
@@ -141,10 +137,6 @@ def canonical_kmer_hashes(base_codes, k=K, seed=SEED, with_mask=False):
         valid_windows = np.logical_and(valid_windows, is_valid[pos:pos + num_windows])
 
     canonical_kmers = np.minimum(forward_kmers, revcomp_kmers)
-    if with_mask:
-        hashes = np.zeros(num_windows, dtype=np.uint64)
-        hashes[valid_windows] = _hash64(canonical_kmers[valid_windows], seed)
-        return hashes, valid_windows
     return _hash64(canonical_kmers[valid_windows], seed)
 
 
