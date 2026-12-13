@@ -28,9 +28,10 @@ The AI was used as a helper, it helped with:
 12. Analyze the existing codebase and rewrite `README.md` in English.
 13. Replace custom NumPy hashing with the standard `mmh3` library.
 14. Provide commands to test locally and run the full `train1`/`test1` benchmark on the `students` server from the repo root.
-15. Suggest ways to simplify `canonical_kmer_hashes` so it is easier to read and explain.
+15. How to simplify `canonical_kmer_hashes`?
 16. Implement this simplified version.
 17. Explain how `_LUT`, `iter_code_chunks`, and the rest of `classifier.py` work.
-18. Review `classifier.py` for unnecessary boilerplate
+18. Review `classifier.py` for unnecessary slop
 19. Commit and push the refactored changes.
-20. Conceptual question: why use `mmh3` instead of a random permutation of $[0, 4^k)$?
+20. add multithreading/multiprocessing to downsample. Don't overcomplicate just run the different runs in parrallel
+21. Make a slide deck about our approach to this assignment. Do not put any slop on the slides. Keep them simple and informative. 
