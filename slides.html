@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assignment 2: Metagenomics Sample Classification — ADG 2026/27</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f8fa;
+    --border: #dde2e8;
+    --text: #181c22;
+    --muted: #525b68;
+    --accent: #1d3557;
+    --accent-2: #2b6cb0;
+    --warn: #b83227;
+    --ok: #1f7a4c;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+    --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: #e9edf2;
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    padding: 52px 68px 54px 68px;
+    display: flex;
+    flex-direction: column;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  @media screen {
+    body {
+      padding: 28px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+    .slide {
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+    }
+  }
+
+  @media print {
+    html, body {
+      background: #ffffff;
+      padding: 0;
+      margin: 0;
+    }
+  }
+
+  /* Header & Footer */
+  .slide-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 12px;
+    margin-bottom: 26px;
+    flex-shrink: 0;
+  }
+
+  .slide-header h2 {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+  }
+
+  .slide-header .tag {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .slide-footer {
+    position: absolute;
+    left: 68px;
+    right: 68px;
+    bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+
+  /* Title Slide */
+  .title-slide {
+    justify-content: space-between;
+    padding: 72px 84px 64px 84px;
+    border-top: 10px solid var(--accent);
+  }
+
+  .title-slide .course {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+  }
+
+  .title-slide h1 {
+    font-size: 48px;
+    font-weight: 750;
+    line-height: 1.15;
+    color: var(--accent);
+    letter-spacing: -0.025em;
+    margin-top: 18px;
+    max-width: 980px;
+  }
+
+  .title-slide .subtitle {
+    font-size: 24px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-top: 18px;
+    line-height: 1.4;
+  }
+
+  .title-slide .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-top: 1.5px solid var(--border);
+    padding-top: 22px;
+    font-size: 18px;
+    color: var(--text);
+  }
+
+  .title-slide .meta .right {
+    text-align: right;
+    color: var(--muted);
+    font-size: 16px;
+  }
+
+  /* Typography & Layout */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .two-col-wide {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 36px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .two-col-right-wide {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 36px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  p {
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  li {
+    font-size: 17px;
+    line-height: 1.45;
+    padding-left: 18px;
+    position: relative;
+  }
+
+  li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    width: 6px;
+    height: 6px;
+    background: var(--accent-2);
+    border-radius: 50%;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: #eef2f6;
+    color: var(--accent);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.45;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 4px;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+  }
+
+  .box-accent {
+    background: #f2f6fb;
+    border: 1px solid #c9d8ea;
+    border-left: 4px solid var(--accent-2);
+    border-radius: 4px;
+    padding: 14px 18px;
+  }
+
+  .formula-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 22px;
+    font-family: var(--mono);
+    font-size: 16px;
+    line-height: 1.75;
+    color: var(--text);
+  }
+
+  .formula-block .comment {
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 14px;
+    margin-left: 10px;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  th {
+    text-align: left;
+    font-weight: 700;
+    color: var(--accent);
+    border-bottom: 2px solid var(--accent);
+    padding: 8px 10px;
+    background: var(--surface);
+  }
+
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+
+  tr.highlight td {
+    background: #eef4fb;
+    font-weight: 600;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  .small {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  /* Metric strip */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 14px 18px;
+  }
+
+  .metric .label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .metric .value {
+    font-size: 30px;
+    font-weight: 750;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin-top: 4px;
+  }
+
+  .metric .sub {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .two-col.top-align {
+    align-items: start;
+  }
+
+  .compact table {
+    font-size: 14px;
+  }
+  .compact th {
+    padding: 6px 8px;
+  }
+  .compact td {
+    padding: 5px 8px;
+  }
+  .compact td.num, .compact th.num {
+    font-size: 13.5px;
+  }
+  .compact .box {
+    padding: 13px 16px;
+  }
+  .compact li {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .compact ul {
+    gap: 7px;
+  }
+  .compact h3 {
+    font-size: 16.5px;
+    margin-bottom: 7px;
+  }
+
+  .plot-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+
+  .plot-wrap img {
+    max-width: 100%;
+    max-height: 245px;
+    object-fit: contain;
+    display: block;
+  }
+
+  .warn-text {
+    color: var(--warn);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1: TITLE -->
+<section class="slide title-slide">
+  <div>
+    <div class="course">Algorithms for Genomic Data Analysis &middot; Winter Semester 2026/27</div>
+    <h1>Metagenomics Sample Classification</h1>
+    <div class="subtitle">City-of-origin classification of MetaSUB samples using FracMinHash <em>k</em>-mer sketches and IDF-weighted containment</div>
+  </div>
+  <div class="meta">
+    <div>
+      <strong>Authors:</strong> [To be filled in]
+    </div>
+    <div class="right">
+      Assignment 2 &middot; December 2026<br>
+      <code>python3 classifier.py training_data.tsv testing_data.tsv output.tsv</code>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 2: PROBLEM & CONSTRAINTS -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Problem &amp; Constraints</h2>
+    <span class="tag">MetaSUB &middot; 7 cities</span>
+  </div>
+  <div class="two-col">
+    <div>
+      <h3>Task &amp; Data</h3>
+      <ul>
+        <li>Classify urban metagenomic DNA samples (MetaSUB subway swabs, ~150 bp reads) by city of origin.</li>
+        <li><strong>7 classes:</strong> Auckland, Berlin, Edinburgh, Kyiv, London, Singapore, Tokyo.</li>
+        <li><strong>Size asymmetry:</strong>
+          20 training datasets (&ge;&nbsp;1&nbsp;M reads each; 2&ndash;3 per city) vs. 50 test datasets (&ge;&nbsp;100&nbsp;k reads each).</li>
+        <li><strong>Evaluation metric:</strong> mean AUC-ROC across classes, computed per class column across all test samples (<code>evaluate.py</code>).</li>
+        <li>Also evaluated on hidden extended data (40 train, 100 test).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Assignment Constraints</h3>
+      <div class="box" style="margin-bottom: 18px;">
+        <ul>
+          <li><strong>Allowed:</strong> Python stdlib, NumPy, SciPy, Pandas, scikit-learn, Biopython, <code>mmh3</code>.</li>
+          <li><strong>Forbidden:</strong> <em>k</em>-mer/minimizer/sketching libraries, multiprocessing, JIT compilers, other languages.</li>
+          <li><strong>Limits:</strong> &le;&nbsp;1&nbsp;GB peak RAM, &le;&nbsp;5&nbsp;h total runtime.</li>
+          <li><strong>Targets (max points):</strong> mean AUC-ROC &ge;&nbsp;0.75; runtime &le;&nbsp;2&nbsp;min per 1&nbsp;M reads.</li>
+        </ul>
+      </div>
+      <div class="box-accent">
+        <p class="small"><strong>Our stack in <code>classifier.py</code>:</strong> standard Python, NumPy, and <code>mmh3</code> only. Single-process, streaming, self-contained script (~290 lines).</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>2 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 3: PIPELINE OVERVIEW -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Pipeline Overview</h2>
+    <span class="tag">classifier.py</span>
+  </div>
+  <div class="content" style="gap: 28px;">
+    <svg viewBox="0 0 1140 155" width="1140" height="155" style="display:block; margin: 12px auto 0;">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#2b6cb0"/>
+        </marker>
+      </defs>
+      <!-- Boxes -->
+      <rect x="4" y="22" width="196" height="114" rx="6" fill="#f7f8fa" stroke="#1d3557" stroke-width="1.8"/>
+      <text x="102" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3557">1. Stream FASTA</text>
+      <text x="102" y="80" text-anchor="middle" font-size="13.5" fill="#525b68">gzip chunks</text>
+      <text x="102" y="100" text-anchor="middle" font-size="13.5" fill="#525b68">5,000 reads / chunk</text>
+      <text x="102" y="120" text-anchor="middle" font-size="12.5" font-family="SF Mono, Menlo, monospace" fill="#2b6cb0">2-bit LUT (A,C,G,T)</text>
+
+      <line x1="200" y1="79" x2="234" y2="79" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect x="238" y="22" width="206" height="114" rx="6" fill="#f7f8fa" stroke="#1d3557" stroke-width="1.8"/>
+      <text x="341" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3557">2. Canonical k-mers</text>
+      <text x="341" y="80" text-anchor="middle" font-size="13.5" fill="#525b68">vectorized NumPy</text>
+      <text x="341" y="100" text-anchor="middle" font-size="13.5" fill="#525b68">min(fwd, revcomp)</text>
+      <text x="341" y="120" text-anchor="middle" font-size="12.5" font-family="SF Mono, Menlo, monospace" fill="#2b6cb0">K = 21 in uint64</text>
+
+      <line x1="444" y1="79" x2="478" y2="79" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect x="482" y="22" width="206" height="114" rx="6" fill="#f7f8fa" stroke="#1d3557" stroke-width="1.8"/>
+      <text x="585" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3557">3. FracMinHash</text>
+      <text x="585" y="80" text-anchor="middle" font-size="13.5" fill="#525b68">64-bit MurmurHash3</text>
+      <text x="585" y="100" text-anchor="middle" font-size="13.5" fill="#525b68">keep h &lt; 2^64 / 500</text>
+      <text x="585" y="120" text-anchor="middle" font-size="12.5" font-family="SF Mono, Menlo, monospace" fill="#2b6cb0">sorted unique hashes</text>
+
+      <line x1="688" y1="79" x2="722" y2="79" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect x="726" y="22" width="212" height="114" rx="6" fill="#f2f6fb" stroke="#2b6cb0" stroke-width="2"/>
+      <text x="832" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3557">4. IDF Scoring</text>
+      <text x="832" y="80" text-anchor="middle" font-size="13.5" fill="#525b68">class presence frac</text>
+      <text x="832" y="100" text-anchor="middle" font-size="13.5" fill="#525b68">IDF specificity weight</text>
+      <text x="832" y="120" text-anchor="middle" font-size="12.5" font-family="SF Mono, Menlo, monospace" fill="#2b6cb0">row-normalized</text>
+
+      <line x1="938" y1="79" x2="972" y2="79" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect x="976" y="22" width="160" height="114" rx="6" fill="#f7f8fa" stroke="#1d3557" stroke-width="1.8"/>
+      <text x="1056" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3557">5. Output</text>
+      <text x="1056" y="82" text-anchor="middle" font-size="13.5" fill="#525b68">per-city scores</text>
+      <text x="1056" y="104" text-anchor="middle" font-size="12.5" font-family="SF Mono, Menlo, monospace" fill="#2b6cb0">output.tsv</text>
+    </svg>
+
+    <div class="two-col top-align" style="margin-top: 4px;">
+      <div class="box" style="padding: 20px 24px;">
+        <h3>Key Design Choices</h3>
+        <ul>
+          <li><strong>FracMinHash over fixed-size MinHash:</strong> naturally handles 10&times; depth difference between training (1&nbsp;M) and test (100&nbsp;k) samples via containment.</li>
+          <li><strong>Canonical 21-mers:</strong> long enough for species/strain specificity, short enough to tolerate sequencing errors and fit in <code>uint64</code>.</li>
+        </ul>
+      </div>
+      <div class="box" style="padding: 20px 24px;">
+        <h3>Implementation Properties</h3>
+        <ul>
+          <li><strong>Streaming memory bound:</strong> training sketches are kept in RAM (~195&nbsp;k hashes each); test files are sketched and scored one by one.</li>
+          <li><strong>No heavy training phase:</strong> building sketches is the only expensive step; scoring 50 test samples takes seconds.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>3 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 4: VECTORIZED SKETCHING -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Vectorized FracMinHash Sketching</h2>
+    <span class="tag">K = 21 &middot; SCALE = 500 &middot; SEED = 42</span>
+  </div>
+  <div class="two-col-wide">
+    <div>
+      <h3>How <em>k</em>-mers Are Extracted Without Python Loops</h3>
+      <ul>
+        <li><strong>2-bit LUT encoding:</strong> <code>A/a&rarr;0, C/c&rarr;1, G/g&rarr;2, T/t&rarr;3</code> (so complement is <code>3 - code</code>); all other bytes (<code>N</code>, <code>\n</code>) map to <code>4</code>.</li>
+        <li><strong>Read boundary trick:</strong> sequence lines in a 5,000-read chunk are concatenated into one 1-D byte array; because <code>\n &rarr; 4</code>, any window crossing a read boundary is automatically invalidated.</li>
+        <li><strong>Vectorized packing:</strong> only <code>K = 21</code> NumPy iterations over all windows simultaneously compute forward and reverse-complement base-4 integers in <code>uint64</code>, taking <code>min(fwd, revcomp)</code>.</li>
+        <li><strong>Hashing &amp; thinning:</strong> valid canonical <em>k</em>-mers are hashed as 8-byte little-endian integers with <code>mmh3.hash64(..., signed=False)[0]</code>, keeping hashes <code>&lt; 2^64 // 500</code>.</li>
+        <li><strong>Chunk merge:</strong> deduplicate per chunk (<code>np.unique</code>), merge across chunks at the end (<code>np.unique</code> + <code>np.bincount</code>).</li>
+      </ul>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px;">
+<pre>for pos in range(k):
+    bases = clean_bases[pos:pos + n_win]
+    comp  = np.uint64(3) - bases
+    fwd   = fwd * np.uint64(4) + bases
+    rc    = rc  + comp * np.uint64(4 ** pos)
+    valid &= is_valid[pos:pos + n_win]
+
+canon  = np.minimum(fwd, rc)
+hashes = _hash64(canon[valid], seed)
+kept   = hashes[hashes &lt; max_hash_threshold]</pre>
+      <div class="box">
+        <h3>Correctness Verification (<code>test_kmers.py</code>)</h3>
+        <ul>
+          <li>Compared against a naive pure-Python reference for <code>k &isin; {1, 2, 3, 5, 8, 11, 16, 21, 24, 25, 31, 32}</code> including <code>N</code> bases, lowercase, and reads shorter than <code>k</code>.</li>
+          <li>Verified exact reverse-complement invariance on random 300&nbsp;bp sequences.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>4 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 5: SCORING -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Scoring: IDF-Weighted Containment &amp; Normalization</h2>
+    <span class="tag">score_dataset()</span>
+  </div>
+  <div class="content">
+    <div class="formula-block">
+      <div><strong>1. Class presence fraction:</strong> &nbsp;<code>frac[c, h]</code> = (train sketches in class <em>c</em> containing <em>h</em>) / |train(<em>c</em>)|</div>
+      <div><strong>2. Specificity weight (IDF):</strong> &nbsp;<code>w[h]</code> = log(<em>C</em> / <em>n</em>(<em>h</em>)) <span class="comment"><em>C</em> = #classes; <em>n</em>(<em>h</em>) = #classes with <code>frac[c, h] &gt; 0</code> (0 if in all classes)</span></div>
+      <div><strong>3. Class score:</strong> &nbsp;<code>raw[c]</code> = &Sigma;<sub><em>h</em> &isin; Q &cap; Train</sub> <code>w[h]</code> &middot; <code>frac[c, h]</code></div>
+      <div><strong>4. Row normalization:</strong> &nbsp;<code>score[c]</code> = <code>raw[c]</code> / &Sigma;<sub><em>c'</em></sub> <code>raw[c']</code> <span class="comment">(uniform <code>1/C</code> if denominator is 0)</span></div>
+    </div>
+
+    <div class="two-col" style="margin-top: 4px;">
+      <div class="box">
+        <h3>Why Containment + IDF?</h3>
+        <ul>
+          <li><strong>Containment vs. Jaccard:</strong> test samples (~100&nbsp;k reads) are much shallower than training references (~1&nbsp;M reads), so Jaccard is dominated by reference size rather than overlap.</li>
+          <li><strong>IDF down-weights ubiquitous DNA:</strong> hashes found in all 7 cities (e.g. human DNA, common skin/soil microbes) receive weight <code>log(7/7) = 0</code>; city-specific hashes carry maximal weight.</li>
+          <li>Hashes unseen in any training sketch carry no signal and are skipped.</li>
+        </ul>
+      </div>
+      <div class="box-accent">
+        <h3>Why Row Normalization Matters (+0.11 TEST AUC)</h3>
+        <ul>
+          <li>AUC-ROC is computed <strong>per class column across all test samples</strong>, not per sample row.</li>
+          <li>Without normalization, a test sample with high overall containment (lots of ubiquitous/human DNA) scores high in <em>every</em> city column, pushing true negatives above true positives.</li>
+          <li>Dividing each row by its sum turns raw containment into relative share of similarity across cities.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>5 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 6: PARAMETER SELECTION & ABLATION -->
+<section class="slide compact">
+  <div class="slide-header" style="margin-bottom: 18px;">
+    <h2>Parameter Selection &amp; Ablation</h2>
+    <span class="tag">run_eval.py &middot; train1 / test1</span>
+  </div>
+  <div class="two-col-wide" style="gap: 28px;">
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div>
+        <h3>Effect of Normalization &amp; <em>k</em>-mer Length</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Configuration</th>
+              <th class="num">LOO</th>
+              <th class="num">TEST</th>
+              <th class="num">Seen st.</th>
+              <th class="num">New st.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>k=16</code>, containment mean, no norm</td><td class="num">0.69</td><td class="num">0.70</td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr>
+            <tr><td><code>k=16</code>, containment mean + row norm</td><td class="num">0.726</td><td class="num">0.814</td><td class="num">0.753</td><td class="num">0.807</td></tr>
+            <tr><td><code>k=14</code>, <code>scale=200</code>, <code>idf_norm</code></td><td class="num">0.438</td><td class="num">0.801</td><td class="num">0.736</td><td class="num">0.794</td></tr>
+            <tr><td><code>k=16</code>, <code>scale=200</code>, <code>idf_norm</code></td><td class="num">0.701</td><td class="num">0.826</td><td class="num">0.768</td><td class="num">0.816</td></tr>
+            <tr class="highlight"><td><code>k=21</code>, <code>scale=200</code>, <code>idf_norm</code></td><td class="num">0.824</td><td class="num">0.906</td><td class="num">0.863</td><td class="num">0.890</td></tr>
+            <tr><td><code>k=25</code>, <code>scale=200</code>, <code>idf_norm</code></td><td class="num">0.818</td><td class="num">0.907</td><td class="num">0.866</td><td class="num">0.889</td></tr>
+            <tr><td><code>k=31</code>, <code>scale=200</code>, <code>idf_norm</code></td><td class="num">0.821</td><td class="num">0.905</td><td class="num">0.866</td><td class="num">0.887</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3>Scoring &amp; Scale at <code>k = 21</code></h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Scale</th>
+              <th>Method</th>
+              <th class="num">Ref hashes</th>
+              <th class="num">LOO</th>
+              <th class="num">TEST</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight"><td>500</td><td><code>idf_norm</code> (final)</td><td class="num">~195k</td><td class="num">0.815</td><td class="num">0.902</td></tr>
+            <tr><td>500</td><td><code>containment_mean_norm</code></td><td class="num">~195k</td><td class="num">0.801</td><td class="num">0.884</td></tr>
+            <tr><td>500</td><td><code>idf_any_norm</code> (union)</td><td class="num">~195k</td><td class="num">0.625</td><td class="num">0.902</td></tr>
+            <tr><td>500</td><td><code>idf_nn_norm</code> (nearest)</td><td class="num">~195k</td><td class="num">0.789</td><td class="num">0.889</td></tr>
+            <tr><td>1000</td><td><code>idf_norm</code></td><td class="num">~98k</td><td class="num">0.818</td><td class="num">0.901</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="box">
+        <h3>Validation Setup</h3>
+        <ul>
+          <li><strong>LOO:</strong> leave-one-out on the 20 training samples; held-out sample truncated to first 100&nbsp;k reads to match test depth.</li>
+          <li><strong>Station split:</strong> 19/50 test samples come from a station present in training ("Seen"), 31/50 from unseen stations ("New").</li>
+          <li><strong>Nested cache:</strong> FracMinHash sketches at finer scales are thinned in memory to test coarser scales quickly.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Takeaways</h3>
+        <ul>
+          <li><strong><code>k &ge; 21</code></strong> outperforms <code>k &le; 16</code> and plateaus beyond 21.</li>
+          <li><strong><code>scale = 500</code></strong> matches <code>scale = 200</code> with 2.5&times; smaller sketches.</li>
+          <li>Singleton filtering (<code>q,r = 2,1</code> or <code>2,2</code>) did not improve TEST AUC at <code>k = 21</code>.</li>
+          <li class="muted" style="font-size: 13.5px;">Caveat: 50 test / 20 LOO samples &rArr; 0.01&ndash;0.03 gaps are within noise; TEST was inspected during tuning.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>6 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 7: RESULTS & ERROR ANALYSIS -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Results &amp; Error Analysis</h2>
+    <span class="tag">evaluate.py &middot; analyze.py</span>
+  </div>
+  <div class="two-col-wide">
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <div class="metrics" style="grid-template-columns: repeat(2, 1fr);">
+        <div class="metric">
+          <div class="label">Mean AUC-ROC (test1)</div>
+          <div class="value">0.9015</div>
+          <div class="sub">Full-credit threshold: &ge; 0.75</div>
+        </div>
+        <div class="metric">
+          <div class="label">Top-1 Accuracy</div>
+          <div class="value">0.64</div>
+          <div class="sub">32 / 50 test samples</div>
+        </div>
+      </div>
+
+      <div class="box" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+        <h3>Per-Class AUC-ROC (50 Test Samples)</h3>
+        <svg viewBox="0 0 600 285" width="100%" style="display:block;">
+          <!-- Axis scale: x=105 (0.0) to x=515 (1.0), width = 410px -->
+          <line x1="105" y1="10" x2="105" y2="250" stroke="#9aa4b2" stroke-width="1"/>
+          <line x1="187" y1="10" x2="187" y2="250" stroke="#e4e8ee" stroke-width="1"/>
+          <line x1="269" y1="10" x2="269" y2="250" stroke="#e4e8ee" stroke-width="1"/>
+          <line x1="351" y1="10" x2="351" y2="250" stroke="#e4e8ee" stroke-width="1"/>
+          <line x1="433" y1="10" x2="433" y2="250" stroke="#e4e8ee" stroke-width="1"/>
+          <line x1="515" y1="10" x2="515" y2="250" stroke="#e4e8ee" stroke-width="1"/>
+          <!-- 0.75 threshold line: 105 + 0.75 * 410 = 412.5 -->
+          <line x1="412.5" y1="8" x2="412.5" y2="252" stroke="#525b68" stroke-width="1.2" stroke-dasharray="4,4"/>
+          <text x="412.5" y="272" text-anchor="middle" font-size="11.5" font-weight="600" fill="#525b68">0.75</text>
+
+          <!-- Axis labels -->
+          <text x="105" y="272" text-anchor="middle" font-size="11.5" fill="#525b68">0.0</text>
+          <text x="187" y="272" text-anchor="middle" font-size="11.5" fill="#525b68">0.2</text>
+          <text x="269" y="272" text-anchor="middle" font-size="11.5" fill="#525b68">0.4</text>
+          <text x="351" y="272" text-anchor="middle" font-size="11.5" fill="#525b68">0.6</text>
+          <text x="515" y="272" text-anchor="middle" font-size="11.5" fill="#525b68">1.0</text>
+
+          <!-- Bars (width = score * 410) -->
+          <text x="95" y="34" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Auckland</text>
+          <rect x="105" y="18" width="408.4" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="521" y="34" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.996</text>
+
+          <text x="95" y="68" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Berlin</text>
+          <rect x="105" y="52" width="403.0" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="516" y="68" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.983</text>
+
+          <text x="95" y="102" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Edinburgh</text>
+          <rect x="105" y="86" width="392.4" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="505" y="102" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.957</text>
+
+          <text x="95" y="136" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Kyiv</text>
+          <rect x="105" y="120" width="391.6" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="504" y="136" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.955</text>
+
+          <text x="95" y="170" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Tokyo</text>
+          <rect x="105" y="154" width="368.2" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="481" y="170" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.898</text>
+
+          <text x="95" y="204" text-anchor="end" font-size="14" font-weight="600" fill="#181c22">Singapore</text>
+          <rect x="105" y="188" width="355.5" height="22" rx="2" fill="#2b6cb0"/>
+          <text x="468" y="204" font-size="13.5" font-family="SF Mono, Menlo, monospace" fill="#181c22">0.867</text>
+
+          <text x="95" y="238" text-anchor="end" font-size="14" font-weight="700" fill="#b83227">London</text>
+          <rect x="105" y="222" width="269.0" height="22" rx="2" fill="#b83227"/>
+          <text x="382" y="238" font-size="13.5" font-weight="700" font-family="SF Mono, Menlo, monospace" fill="#b83227" stroke="#f7f8fa" stroke-width="5" paint-order="stroke">0.656</text>
+        </svg>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <div class="box">
+        <h3>Observations</h3>
+        <ul>
+          <li>6 of 7 cities exceed <strong>0.86 AUC-ROC</strong>; 4 exceed <strong>0.95</strong>.</li>
+          <li><strong>Generalization to new stations:</strong> unseen stations score <code>0.884</code> vs. seen stations <code>0.861</code> — the classifier is not merely memorizing station-specific reads.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Where It Fails</h3>
+        <ul>
+          <li><span class="warn-text">London is the main outlier (AUC 0.656):</span> half of London test samples score highest for Edinburgh.</li>
+          <li>Several Kyiv test samples score highest for Singapore (though Kyiv's column ranking remains high: AUC <code>0.955</code>).</li>
+          <li>With only 2&ndash;3 training datasets per city, intra-city diversity is only partially covered.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>7 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 8: DOWNSAMPLING EXPERIMENTS -->
+<section class="slide compact">
+  <div class="slide-header" style="margin-bottom: 16px;">
+    <h2>Downsampling Experiments (Additional Items 1 &amp; 2)</h2>
+    <span class="tag">downsample.py &middot; 5 seeds</span>
+  </div>
+  <div class="content" style="gap: 14px;">
+    <div class="plot-wrap">
+      <img src="downsample_full.png" alt="Training and test downsampling AUC-ROC mean +- s.d. across 5 seeds">
+    </div>
+
+    <div class="two-col top-align" style="gap: 28px;">
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th>Reads kept</th>
+              <th class="num">A: Train downsampled</th>
+              <th class="num">B: Test downsampled</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>10%</td><td class="num">0.882 &plusmn; 0.005</td><td class="num">0.898 &plusmn; 0.006</td></tr>
+            <tr><td>20%</td><td class="num">0.892 &plusmn; 0.004</td><td class="num">0.900 &plusmn; 0.004</td></tr>
+            <tr><td>30%</td><td class="num">0.895 &plusmn; 0.004</td><td class="num">0.901 &plusmn; 0.001</td></tr>
+            <tr><td>50%</td><td class="num">0.900 &plusmn; 0.005</td><td class="num">0.902 &plusmn; 0.003</td></tr>
+            <tr><td>70%</td><td class="num">0.902 &plusmn; 0.003</td><td class="num">0.902 &plusmn; 0.002</td></tr>
+            <tr class="highlight"><td>100%</td><td class="num">0.9015</td><td class="num">0.9015</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="box" style="display:flex; flex-direction:column; justify-content:center;">
+        <h3>Protocol &amp; Findings</h3>
+        <ul>
+          <li><strong>Single-pass nested sampling:</strong> each read gets <code>u ~ U[0, 1)</code>; subsets keep reads with <code>u &lt; r</code> across 5 seeds (verified by <code>test_downsample.py</code>).</li>
+          <li><strong>Test depth (B):</strong> nearly invariant — at 10% (~10&nbsp;k reads), AUC drops by only <code>0.004</code>.</li>
+          <li><strong>Training depth (A):</strong> mild drop of <code>0.019</code> at 10%, flat from 50% upward; worst single run across all seeds is <code>0.878</code> (&gg;&nbsp;0.75).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>8 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 9: RUNTIME, MEMORY & SCALABILITY -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>Runtime, Memory &amp; Scalability</h2>
+    <span class="tag">students server &middot; full train1/test1</span>
+  </div>
+  <div class="content">
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">Speed per 1 M Reads</div>
+        <div class="value">~31 s</div>
+        <div class="sub">Target for full points: &le; 120 s</div>
+      </div>
+      <div class="metric">
+        <div class="label">Total Runtime (&ge; 25 M reads)</div>
+        <div class="value">784.9 s</div>
+        <div class="sub">~13 min (limit: 5 h)</div>
+      </div>
+      <div class="metric">
+        <div class="label">Peak Memory (RSS)</div>
+        <div class="value">169 MB</div>
+        <div class="sub">Limit: 1,024 MB</div>
+      </div>
+    </div>
+
+    <div class="two-col top-align" style="margin-top: 12px;">
+      <div class="box" style="padding: 20px 24px;">
+        <h3>Why It Stays Fast and Light</h3>
+        <ul>
+          <li><strong>Chunked streaming:</strong> processing 5,000 reads at a time avoids ever holding raw FASTA sequences or full <em>k</em>-mer arrays in memory.</li>
+          <li><strong>NumPy vectorization:</strong> 2-bit lookup and 21-step sliding encoding run in C loops inside NumPy; only valid canonical <em>k</em>-mers are hashed.</li>
+          <li><strong>Compact sketches:</strong> <code>SCALE = 500</code> keeps ~195&nbsp;k <code>uint64</code> hashes per 1&nbsp;M-read training file (~1.5&nbsp;MB per reference).</li>
+        </ul>
+      </div>
+      <div class="box" style="padding: 20px 24px;">
+        <h3>Expected Scaling on Extended Data</h3>
+        <ul>
+          <li>Extended evaluation set: 40 training + 100 test datasets (~2&times; total reads).</li>
+          <li>Sketching runtime scales linearly with total reads &rarr; <strong>~26 min</strong> estimated (well below 5&nbsp;h).</li>
+          <li>Memory increases only by 20 additional training sketches (~30&ndash;40&nbsp;MB) &rarr; <strong>~210 MB</strong> estimated (well below 1&nbsp;GB).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>9 / 10</span>
+  </div>
+</section>
+
+<!-- SLIDE 10: AI USAGE SUMMARY -->
+<section class="slide">
+  <div class="slide-header">
+    <h2>AI Usage Summary</h2>
+    <span class="tag">AI_USAGE.md</span>
+  </div>
+  <div class="two-col top-align">
+    <div class="box" style="padding: 22px 24px;">
+      <h3>Tool &amp; Scope</h3>
+      <ul>
+        <li><strong>Assistant:</strong> Claude (Anthropic) via Claude Code.</li>
+        <li><strong>Used for:</strong>
+          project scaffolding, pipeline design &amp; step implementation, testing and benchmarking scripts, code review/refactoring, and README updates.</li>
+        <li><strong>Prompt log:</strong> submitted in full in <code>AI_USAGE.md</code>.</li>
+      </ul>
+    </div>
+    <div class="box" style="padding: 22px 24px;">
+      <h3>Verification &amp; Ownership</h3>
+      <ul>
+        <li><strong>Unit tests:</strong> <code>test_kmers.py</code> verifies vectorized <em>k</em>-mer extraction and MurmurHash3 output bit-for-bit against a naive Python reference; <code>test_downsample.py</code> verifies nested read sampling.</li>
+        <li><strong>Benchmarks &amp; evaluation:</strong> runtime, memory, LOO/TEST ablations, and downsampling curves were executed and verified on the <code>students</code> server.</li>
+        <li>Code simplified and audited for compliance with all assignment rules (no forbidden libraries, JIT, or multiprocessing).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>ADG 2026/27 &middot; Assignment 2</span>
+    <span>10 / 10</span>
+  </div>
+</section>
+
+</body>
+</html>
