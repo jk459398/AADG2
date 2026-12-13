@@ -1,6 +1,6 @@
 # AI usage
 
-AI assistant used: Claude (Anthropic), through Claude Code.
+AI assistant used: Claude (Anthropic), through Claude Code and Gemini Neon through Google Antigravity.
 
 ## Scope
 
