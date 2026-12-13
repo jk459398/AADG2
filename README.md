@@ -94,7 +94,7 @@ On the extended dataset (40 training, 100 test datasets), runtime and memory sho
 | File | Description |
 |---|---|
 | `classifier.py` | Submission script: reading, *k*-mer hashing, FracMinHash sketching, scoring |
-| `run_eval.py` | Grid search over the classifier's `K` and `SCALE`: leave-one-out and test AUC of `classifier.score_dataset`. Optional on-disk sketch cache (`--cache DIR`). |
+| `run_eval.py` | Grid search over the classifier's `K` and `SCALE`: leave-one-out and test AUC of `classifier.score_dataset`. Optional on-disk sketch cache (`--cache DIR`) and parallel sketching in worker processes (`--jobs N`; dev tool only, `classifier.py` stays single-process). |
 | `analyze.py` | Per-class AUC, top-1 accuracy, confusion matrix, list of misclassified samples with station and rank of the true class |
 | `downsample.py` | Additional items 1 & 2: train/test read downsampling over several ratios and seeds, CSV + plot |
 | `test_kmers.py` | Checks vectorised canonical *k*-mer hashing against a naive pure-Python version (k = 1…32), and that a read and its reverse complement give the same hashes |
@@ -130,7 +130,7 @@ python3 test_kmers.py && python3 test_downsample.py
 ```
 
 ```bash
-python3 run_eval.py --train assignment_metagenomics/train1_data.tsv --test assignment_metagenomics/test1_data.tsv --truth assignment_metagenomics/test1_ground_truth.tsv --k 21 --scale 200 500 --cache adg_cache
+python3 run_eval.py --train assignment_metagenomics/train1_data.tsv --test assignment_metagenomics/test1_data.tsv --truth assignment_metagenomics/test1_ground_truth.tsv --k 21 --scale 200 500 --cache adg_cache --jobs 4
 ```
 
 ```bash

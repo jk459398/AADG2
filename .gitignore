@@ -1,8 +1,8 @@
 # dane FASTA i cache sketchy (duże pliki; dane są na serwerze studenckim)
-train0/
-train1/
-test0/
-test1/
+train0
+train1
+test0
+test1
 data/
 adg_cache*/
 cache*/

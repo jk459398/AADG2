@@ -7,11 +7,14 @@ For every (k, scale) it reports the mean AUC-ROC of classifier.score_dataset:
 
 FASTA files are read once per k, at the smallest scale; coarser scales are taken from
 that sketch (FracMinHash sketches are nested). With --cache, sketches are also saved to disk.
+With --jobs N, the sketches (the slow part) are built in N worker processes at once.
+This is a dev tool only: classifier.py itself stays single-process, as the assignment requires.
 
     python3 run_eval.py --train train1_data.tsv --test test1_data.tsv \
-        --truth test1_ground_truth.tsv --k 16 21 31 --scale 200 500 1000
+        --truth test1_ground_truth.tsv --k 16 21 31 --scale 200 500 1000 --jobs 10
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import os
 import time
@@ -64,6 +67,7 @@ def main():
     parser.add_argument("--k", type=int, nargs="+", default=[C.K])
     parser.add_argument("--scale", type=int, nargs="+", default=[C.SCALE])
     parser.add_argument("--cache", help="directory for cached sketches (default: no caching)")
+    parser.add_argument("--jobs", type=int, default=1, help="number of sketches built in parallel (default 1)")
     args = parser.parse_args()
     if args.cache:
         os.makedirs(args.cache, exist_ok=True)
@@ -81,13 +85,29 @@ def main():
         test_labels = [truth_by_file[row[0]] for row in test_rows]
 
     print(f"{len(train_files)} training, {len(test_files)} test datasets, classes: {classes}")
-    print(f"{'k':>3} {'scale':>6} {'LOO':>6} {'TEST':>6}")
+    # one task per (k, file, read limit); all of them up front, so every worker stays busy
     base_scale = min(args.scale)
-    for k in args.k:
+    tasks = [(f, k, base_scale, max_reads, args.cache)
+             for k in args.k
+             for files, max_reads in ((train_files, None), (train_files, LOO_READS), (test_files, None))
+             for f in files]
+    start = time.time()
+    if args.jobs > 1:
+        with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+            sketches = list(pool.map(sketch, *zip(*tasks)))
+    else:
+        sketches = [sketch(*task) for task in tasks]
+    print(f"{len(tasks)} sketches built in {time.time() - start:.0f}s", flush=True)
+    print(f"{'k':>3} {'scale':>6} {'LOO':>6} {'TEST':>6}")
+
+    n_train, n_test = len(train_files), len(test_files)
+    per_k = 2 * n_train + n_test
+    for k_idx, k in enumerate(args.k):
         start = time.time()
-        full_train = [sketch(f, k, base_scale, None, args.cache) for f in train_files]
-        cut_train = [sketch(f, k, base_scale, LOO_READS, args.cache) for f in train_files]
-        full_test = [sketch(f, k, base_scale, None, args.cache) for f in test_files]
+        block = sketches[k_idx * per_k:(k_idx + 1) * per_k]
+        full_train = block[:n_train]
+        cut_train = block[n_train:2 * n_train]
+        full_test = block[2 * n_train:]
 
         for scale in sorted(args.scale):
             refs = [thin(sk, scale) for sk in full_train]
