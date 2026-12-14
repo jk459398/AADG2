@@ -1,0 +1,8 @@
+true \ predicted,Auckland,Berlin,Edinburgh,Kyiv,London,Singapore,Tokyo
+Auckland,4,0,0,0,0,1,0
+Berlin,0,9,0,0,1,0,0
+Edinburgh,0,0,3,0,0,0,0
+Kyiv,1,0,0,3,1,4,1
+London,0,0,6,0,4,0,2
+Singapore,0,0,0,0,0,5,0
+Tokyo,0,0,0,0,1,1,3

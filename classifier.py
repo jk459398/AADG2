@@ -30,7 +30,7 @@ import numpy as np
 # parameters
 # ----------------------------------------------------------------------------
 K = 21                  # k-mer length, 1 <= K <= 32 (2 bits per base in uint64)
-SCALE = 500             # FracMinHash: keep ~1/SCALE of all k-mers (by hash value)
+SCALE = 200             # FracMinHash: keep ~1/SCALE of all k-mers (by hash value)
 CHUNK_READS = 5000      # reads processed at once (keeps peak RAM ~170 MB)
 SEED = 42               # 32-bit seed for mmh3.hash64
 

@@ -1,0 +1,22 @@
+Top-1 confusion matrix (rows: true, columns: predicted)
+            Auckland    Berlin Edinburgh      Kyiv    London Singapore     Tokyo
+Auckland           4         0         0         0         0         1         0
+Berlin             0         9         0         0         1         0         0
+Edinburgh          0         0         3         0         0         0         0
+Kyiv               1         0         0         3         1         4         1
+London             0         0         6         0         4         0         2
+Singapore          0         0         0         0         0         5         0
+Tokyo              0         0         0         0         1         1         3
+
+Mean normalised score (rows: true, columns: scored city)
+            Auckland    Berlin Edinburgh      Kyiv    London Singapore     Tokyo
+Auckland       0.436     0.081     0.027     0.139     0.079     0.179     0.059
+Berlin         0.032     0.263     0.099     0.131     0.201     0.140     0.134
+Edinburgh      0.021     0.144     0.336     0.125     0.140     0.138     0.096
+Kyiv           0.047     0.130     0.074     0.230     0.150     0.269     0.100
+London         0.020     0.155     0.226     0.138     0.185     0.145     0.131
+Singapore      0.017     0.146     0.087     0.176     0.171     0.297     0.106
+Tokyo          0.016     0.178     0.074     0.161     0.181     0.146     0.243
+
+Top-1 accuracy: 0.620 (31/50)
+Saved plot: results_k21_s200/confusion.png

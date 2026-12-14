@@ -1,0 +1,62 @@
+Sketching full training and test datasets...
+ratio 1.00 | A (train): 0.9068 | B (test): 0.9068
+ratio 0.10 seed 0 | A (train): 0.8885 | B (test): 0.9026
+ratio 0.10 seed 1 | A (train): 0.8855 | B (test): 0.9034
+ratio 0.10 seed 3 | A (train): 0.8925 | B (test): 0.8903
+ratio 0.10 seed 2 | A (train): 0.8877 | B (test): 0.9002
+ratio 0.10 seed 4 | A (train): 0.8890 | B (test): 0.9024
+ratio 0.20 seed 1 | A (train): 0.9006 | B (test): 0.9033
+ratio 0.20 seed 0 | A (train): 0.8995 | B (test): 0.9040
+ratio 0.20 seed 3 | A (train): 0.8969 | B (test): 0.8960
+ratio 0.20 seed 2 | A (train): 0.8942 | B (test): 0.8993
+ratio 0.20 seed 4 | A (train): 0.8989 | B (test): 0.8997
+ratio 0.30 seed 1 | A (train): 0.8991 | B (test): 0.9029
+ratio 0.30 seed 4 | A (train): 0.9010 | B (test): 0.9000
+ratio 0.30 seed 2 | A (train): 0.8959 | B (test): 0.9012
+ratio 0.30 seed 0 | A (train): 0.9012 | B (test): 0.9033
+ratio 0.30 seed 3 | A (train): 0.8976 | B (test): 0.8992
+ratio 0.50 seed 1 | A (train): 0.9038 | B (test): 0.9045
+ratio 0.50 seed 3 | A (train): 0.9034 | B (test): 0.9043
+ratio 0.50 seed 2 | A (train): 0.9029 | B (test): 0.9041
+ratio 0.50 seed 4 | A (train): 0.9052 | B (test): 0.9053
+ratio 0.50 seed 0 | A (train): 0.9039 | B (test): 0.9022
+ratio 0.70 seed 3 | A (train): 0.9049 | B (test): 0.9061
+ratio 0.70 seed 1 | A (train): 0.9052 | B (test): 0.9071
+ratio 0.70 seed 4 | A (train): 0.9068 | B (test): 0.9053
+ratio 0.70 seed 2 | A (train): 0.9052 | B (test): 0.9066
+ratio 0.70 seed 0 | A (train): 0.9032 | B (test): 0.9045
+
+Saved CSV: results_k21_s200/downsample_full.csv
+
+Summary (mean +- s.d. AUC-ROC):
+ ratio    A: train downsampled     B: test downsampled
+  0.10         0.8886 +- 0.0025         0.8998 +- 0.0054
+  0.20         0.8980 +- 0.0025         0.9005 +- 0.0032
+  0.30         0.8990 +- 0.0023         0.9013 +- 0.0018
+  0.50         0.9039 +- 0.0009         0.9041 +- 0.0011
+  0.70         0.9051 +- 0.0013         0.9059 +- 0.0010
+  1.00         0.9068 +- 0.0000         0.9068 +- 0.0000
+Saved plot: results_k21_s200/downsample_full.png
+	Command being timed: ".venv/bin/python -u downsample.py --train assignment_metagenomics/train1_data.tsv --test assignment_metagenomics/test1_data.tsv --truth assignment_metagenomics/test1_ground_truth.tsv --k 21 --scale 200 --seeds 0 1 2 3 4 --jobs 10 --out results_k21_s200/downsample_full"
+	User time (seconds): 11249.72
+	System time (seconds): 171.81
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 38:01.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 737968
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 139
+	Minor (reclaiming a frame) page faults: 33125208
+	Voluntary context switches: 79528
+	Involuntary context switches: 145458
+	Swaps: 0
+	File system inputs: 53840
+	File system outputs: 28991888
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

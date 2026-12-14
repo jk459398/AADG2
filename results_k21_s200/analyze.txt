@@ -1,0 +1,42 @@
+AUC per class:
+  Auckland   0.996   (5 test datasets)
+  Berlin     0.980   (10 test datasets)
+  Edinburgh  0.957   (3 test datasets)
+  Kyiv       0.973   (10 test datasets)
+  London     0.664   (12 test datasets)
+  Singapore  0.867   (5 test datasets)
+  Tokyo      0.911   (5 test datasets)
+
+Top-1 accuracy: 0.620
+
+confusion matrix (rows: true, columns: predicted)
+           Auckl Berli Edinb  Kyiv Londo Singa Tokyo
+Auckland       4     0     0     0     0     1     0
+Berlin         0     9     0     0     1     0     0
+Edinburgh      0     0     3     0     0     0     0
+Kyiv           1     0     0     3     1     4     1
+London         0     0     6     0     4     0     2
+Singapore      0     0     0     0     0     5     0
+Tokyo          0     0     0     0     1     1     3
+
+misclassified datasets:
+  true       predicted  score(true) score(pred) rank  station / file
+  Auckland   Singapore        0.112       0.370    4  Britomart_Transport_Centre  test1/SRR27257964_1.fasta.gz
+  Berlin     London           0.227       0.228    2  Frankfurter_Allee_  test1/SRR27257590_1.fasta.gz
+  Kyiv       London           0.205       0.225    3  Maidan_Nezalezhnosti  test1/SRR28910726_1.fasta.gz
+  Kyiv       Singapore        0.193       0.223    2  Kontraktova_Ploshcha  test1/SRR28910742_1.fasta.gz
+  Kyiv       Singapore        0.250       0.305    2  Heroiv_Dnipra  test1/SRR28910762_1.fasta.gz
+  Kyiv       Auckland         0.246       0.249    2  Minska  test1/SRR28910782_1.fasta.gz
+  Kyiv       Singapore        0.250       0.356    2  Kontraktova_Ploshcha  test1/SRR28910959_1.fasta.gz
+  Kyiv       Singapore        0.187       0.539    2  Kontraktova_Ploshcha  test1/SRR28911089_1.fasta.gz
+  Kyiv       Tokyo            0.179       0.223    3  Petrivka  test1/SRR28911213_1.fasta.gz
+  London     Tokyo            0.202       0.238    3  Embankment  test1/SRR27257880_1.fasta.gz
+  London     Edinburgh        0.203       0.238    2  North Wembley  test1/SRR27258069_1.fasta.gz
+  London     Edinburgh        0.082       0.480    5  West Kensington  test1/SRR28911138_1.fasta.gz
+  London     Tokyo            0.163       0.242    3  West Kensington  test1/SRR28911292_1.fasta.gz
+  London     Edinburgh        0.090       0.445    5  Blackfriars  test1/SRR28911358_1.fasta.gz
+  London     Edinburgh        0.195       0.247    2  Picadilly Circus  test1/SRR28911369_1.fasta.gz
+  London     Edinburgh        0.203       0.250    2  Regent's Park  test1/SRR28911412_1.fasta.gz
+  London     Edinburgh        0.130       0.414    2  King's Cross St. Pancras  test1/SRR28911586_1.fasta.gz
+  Tokyo      London           0.168       0.237    4  shibuya_crossing  test1/SRR28910756_1.fasta.gz
+  Tokyo      Singapore        0.117       0.256    5  maihama  test1/SRR28911405_1.fasta.gz
